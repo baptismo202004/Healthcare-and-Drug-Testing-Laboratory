@@ -1,214 +1,258 @@
-<?php
-session_start();
-require 'db.php';
-
-if (!isset($_SESSION['user_id'])) {
-  header("Location: auth.html?form=login");
-  exit;
-}
-
-$user_id = $_SESSION['user_id'];
-
-// Handle proof of payment upload
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['upload_proof'])) {
-  $booking_id = $_POST['booking_id'];
-  $target_dir = "uploads/";
-  $file_name = basename($_FILES["proof"]["name"]);
-  $target_file = $target_dir . time() . "_" . $file_name;
-
-  if (!is_dir($target_dir)) {
-    mkdir($target_dir, 0777, true);
-  }
-
-  if (move_uploaded_file($_FILES["proof"]["tmp_name"], $target_file)) {
-    $stmt = $conn->prepare("UPDATE bookings SET payment_proof=?, payment_status='Paid' WHERE id=? AND user_id=?");
-    $stmt->bind_param("sii", $target_file, $booking_id, $user_id);
-    $stmt->execute();
-  }
-}
-
-// Fetch bookings
-$query = $conn->prepare("
-    SELECT 
-        b.id,
-        s.name AS service_name,
-        s.price,
-        b.booking_date,
-        b.status,
-        b.payment_status,
-        b.payment_proof
-    FROM bookings b
-    JOIN services s ON b.service_id = s.id
-    WHERE b.user_id = ?
-    ORDER BY b.booking_date DESC
-");
-$query->bind_param("i", $user_id);
-$query->execute();
-$result = $query->get_result();
-?>
-
+{{-- resources/views/payment.blade.php --}}
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
   <meta charset="UTF-8">
-  <title>Payment</title>
-  <!-- Bootstrap & Material Design -->
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap-material-design@4.1.3/dist/css/bootstrap-material-design.min.css"
-    rel="stylesheet">
+  <title>Patients Payment History - Lab Portal</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
-  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-  <script
-    src="https://cdn.jsdelivr.net/npm/bootstrap-material-design@4.1.3/dist/js/bootstrap-material-design.min.js"></script>
-
-  <script>
-    $(document).ready(function () {
-      $('body').bootstrapMaterialDesign();
-    });
-
-    function openModal() {
-      document.getElementById("gcashModal").style.display = "flex";
-    }
-
-    function closeModal(event) {
-      if (event.target.classList.contains('modal') || event.target.classList.contains('close')) {
-        document.getElementById("gcashModal").style.display = "none";
-      }
-    }
-  </script>
 
   <style>
-    .modal {
-      display: none;
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+    :root {
+      --primary: #10b981;
+      --primary-dark: #059669;
+      --primary-light: #34d399;
+      --accent: #6ee7b7;
+      --dark: #0f172a;
+      --dark-lighter: #1e293b;
+      --gray: #64748b;
+      --light: #f8fafc;
+      --white: #ffffff;
+      --shadow: 0 10px 40px rgba(16, 185, 129, 0.1);
+      --shadow-lg: 0 20px 60px rgba(16, 185, 129, 0.15);
+      /* legacy vars for compatibility */
+      --secondary: var(--light);
+      --dark-bg: #0f172a;
+      --dark-card: rgba(30, 41, 59, 0.8);
+      --text-light: #e2e8f0;
+      --text-dark: var(--dark);
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 50%, #bbf7d0 100%);
+      color: var(--dark);
+      min-height: 100vh;
+      transition: background 0.3s ease, color 0.3s ease;
+    }
+    body.dark-mode { background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #e2e8f0; }
+
+    /* Sidebar */
+    aside {
       position: fixed;
-      z-index: 9999;
-      left: 0;
       top: 0;
-      width: 100%;
-      height: 100%;
-      background: rgba(0, 0, 0, 0.6);
-      justify-content: center;
-      align-items: center;
+      left: 0;
+      height: 100vh;
+      width: 260px;
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(20px);
+      border-right: 1px solid rgba(16, 185, 129, 0.1);
+      color: var(--dark);
+      padding: 30px 20px;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      z-index: 1000;
+      box-shadow: 4px 0 30px rgba(0, 0, 0, 0.05);
     }
-
-    .modal-content {
-      background: white;
-      padding: 30px;
-      border-radius: 15px;
+    body.dark-mode aside { background: rgba(15, 23, 42, 0.8); border-right: 1px solid rgba(16, 185, 129, 0.2); color: var(--text-light); }
+    aside h2 {
+      margin: 0 0 40px;
       text-align: center;
-      position: relative;
-      max-width: 400px;
+      color: var(--primary);
+      font-size: 1.6rem;
+      font-weight: 900;
+      letter-spacing: -0.5px;
+      padding-bottom: 25px;
+      border-bottom: 2px solid rgba(16, 185, 129, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
     }
+    .nav-link { display: flex; align-items: center; gap: 14px; color: var(--gray); padding: 16px 18px; margin-bottom: 8px; border-radius: 14px; text-decoration: none; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); font-weight: 500; font-size: 0.95rem; position: relative; overflow: hidden; }
+    .nav-link::before { content: ''; position: absolute; left: 0; top: 0; height: 100%; width: 4px; background: var(--primary); transform: scaleY(0); transition: transform 0.3s ease; border-radius: 0 4px 4px 0; }
+    .nav-link:hover { background: rgba(16, 185, 129, 0.1); color: var(--primary); transform: translateX(4px); }
+    .nav-link:hover::before { transform: scaleY(1); }
+    .nav-link.active { background: linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(52, 211, 153, 0.1)); color: var(--primary); font-weight: 600; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.15); }
+    .nav-link.active::before { transform: scaleY(1); }
 
-    .modal-content img {
-      max-width: 100%;
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      left: 260px;
+      right: 0;
+      background: rgba(255, 255, 255, 0.8);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(16, 185, 129, 0.1);
+      padding: 20px 25px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 900;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
     }
+    body.dark-mode header { background: rgba(15, 23, 42, 0.95); border-color: rgba(16, 185, 129, 0.2); }
 
-    .close {
+    .user-menu { position: relative; cursor: pointer; }
+    .user-menu button { background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%); border: none; color: white; font: inherit; display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 12px 20px; border-radius: 12px; font-weight: 600; font-size: 0.9rem; transition: all 0.3s ease; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3); }
+    .user-menu button:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4); }
+    .dropdown {
       position: absolute;
-      top: 10px;
-      right: 15px;
-      font-size: 24px;
-      cursor: pointer;
+      right: 0;
+      top: 120%;
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      display: none;
+      min-width: 150px;
+      z-index: 20;
     }
+    body.dark-mode .dropdown { background: var(--dark-card); border-color: #444; }
+    .dropdown a {
+      display: block;
+      padding: 10px 15px;
+      color: var(--text-dark);
+      text-decoration: none;
+      transition: background 0.2s;
+    }
+    body.dark-mode .dropdown a { color: var(--text-light); }
+    .dropdown a:hover { background: var(--primary); color: #fff; }
+    .dropdown.show { display: block; }
+
+    /* Main */
+    main { margin-left: 260px; padding: 100px 40px 40px; }
+
+    /* Card */
+    .card { background: white; border-radius: 24px; padding: 0; box-shadow: 0 4px 20px rgba(0,0,0,0.06); border: 1px solid rgba(16, 185, 129, 0.1); overflow: hidden; margin-bottom: 30px; }
+    body.dark-mode .card { background: rgba(30, 41, 59, 0.8); border-color: rgba(16, 185, 129, 0.2); }
+    .card-header { background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%); color: #fff; padding: 18px; font-size: 1.3rem; font-weight: 700; text-align: center; border: none; }
+    .card-body { padding: 32px; }
+
+    /* Table */
+    .table { margin-bottom: 0; }
+    .table-striped tbody tr:nth-of-type(odd) { background-color: #f9f9f9; }
+    .table tbody tr { transition: background-color 0.3s ease, transform 0.2s ease; }
+    .table tbody tr:hover { background-color: #e2f0d9; transform: translateX(3px); }
+    body.dark-mode .table-striped tbody tr:nth-of-type(odd) { background-color: #2d3748; }
+    body.dark-mode .table tbody tr:hover { background-color: #3b4a3f; }
+
+    .badge { font-weight: 500; padding: 6px 12px; font-size: 0.85rem; }
+
   </style>
 </head>
 
-<body class="bg-dark text-white">
+<body>
+  <!-- Sidebar -->
+  <aside>
+    <h2><i class="fa-solid fa-flask"></i> Lab Portal</h2>
+    <a class="nav-link" href="{{ url('patient/dashboard') }}"><i class="fa-solid fa-house"></i> Dashboard</a>
+    <a class="nav-link" href="{{ url('patient/book_test') }}"><i class="fa-solid fa-vial"></i> Book Test</a>
+    <a class="nav-link" href="{{ url('patient/appointments') }}"><i class="fa-solid fa-calendar-check"></i> Appointments</a>
+    <a class="nav-link active" href="{{ url('patient/payment') }}"><i class="fa-solid fa-credit-card"></i> Payment History</a>
+    <a class="nav-link" href="{{ url('patient/profile') }}"><i class="fa-solid fa-user"></i> Profile</a>
+  </aside>
 
-  <div class="d-flex">
-    <!-- Sidebar -->
-    <aside class="bg-black p-4 vh-100" style="min-width: 220px;">
-      <h4 class="text-success mb-4">Lab Portal</h4>
-      <ul class="nav flex-column">
-        <li class="nav-item mb-2"><a class="nav-link text-white" href="dashboard">🏠 Dashboard</a></li>
-        <li class="nav-item mb-2"><a class="nav-link text-white" href="book_test">🧪 Book Test</a></li>
-        <li class="nav-item mb-2"><a class="nav-link text-white" href="appointments">📅 Appointments</a></li>
-        <li class="nav-item mb-2"><a class="nav-link text-white" href="payment">💳 Payment</a></li>
-        <li class="nav-item mb-2"><a class="nav-link text-white" href="profile">👤 Profile</a></li>
-        <li class="nav-item mb-2"><a class="nav-link text-white" href="logout">🚪 Logout</a></li>
-      </ul>
-    </aside>
+  <!-- Header -->
+  <header>
+    <h3>Dashboard</h3>
+    <div class="user-menu">
+      <button id="userMenuBtn">
+        <i class="fa-solid fa-user-circle"></i>
+        {{ Auth::user()->name ?? 'User' }}
+        <i class="fa-solid fa-caret-down"></i>
+      </button>
+      <div class="dropdown" id="userDropdown">
+        <a href="#" id="logoutDropdown" data-bs-toggle="modal" data-bs-target="#logoutModal">
+          <i class="fa-solid fa-right-from-bracket"></i> Logout
+        </a>
+      </div>
+    </div>
+  </header>
 
-    <!-- Main Content -->
-    <main class="my-5 flex-grow-1 px-4">
-      <div class="card bg-white text-dark shadow-lg">
-        <div class="card-header bg-success text-white text-center">
-          <h3 class="mb-0">Your Payments</h3>
+<!-- Logout Modal -->
+  <div class="modal fade" id="logoutModal" tabindex="-1" aria-labelledby="logoutModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content" style="border: none; border-radius: 20px; overflow: hidden;">
+        <div class="modal-header" style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); color: white; border: none; padding: 30px; text-align: center; display: block;">
+          <div style="margin-bottom: 15px;">
+            <i class="fa-solid fa-right-from-bracket" style="font-size: 3rem; opacity: 0.9;"></i>
+          </div>
+          <h5 class="modal-title" id="logoutModalLabel" style="font-size: 1.5rem; font-weight: 700; margin: 0;">Confirm Logout</h5>
         </div>
-        <div class="card-body">
-          <div class="text-end mb-3">
-            <button class="btn btn-success" onclick="openModal()">💳 View GCash QR Code</button>
-          </div>
+        <div class="modal-body" style="padding: 35px 30px; text-align: center;">
+          <p style="font-size: 1.05rem; color: var(--gray); margin: 0; line-height: 1.6;">
+            Are you sure you want to logout from your account?
+          </p>
+        </div>
+        <div class="modal-footer" style="border: none; padding: 20px 30px 30px; gap: 12px; justify-content: center;">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" style="padding: 12px 30px; border-radius: 12px; font-weight: 600; min-width: 120px;">
+            <i class="fa-solid fa-xmark"></i> Cancel
+          </button>
+          <a href="{{ route('patient.logout') }}" class="btn btn-danger" style="padding: 12px 30px; border-radius: 12px; font-weight: 600; min-width: 120px; background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); border: none; text-decoration: none;">
+            <i class="fa-solid fa-right-from-bracket"></i> Logout
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
 
-          <!-- GCash Modal -->
-          <div id="gcashModal" class="modal" onclick="closeModal(event)">
-            <div class="modal-content">
-              <span class="close" onclick="closeModal(event)">&times;</span>
-              <h4 class="text-dark">Scan to Pay via GCash</h4>
-              <img src="4.jpg" alt="GCash QR">
-              <p class="text-dark mt-3">After payment, upload your proof below.</p>
-            </div>
-          </div>
 
-          <?php if ($result->num_rows === 0): ?>
-          <div class="alert alert-info text-center">No bookings found.</div>
-          <?php else: ?>
+  <!-- Main -->
+  <main>
+    <div class="card">
+      <div class="card-header"><i class="fa-solid fa-credit-card"></i> Patients Payment History</div>
+      <div class="card-body">
+        @if ($bookings->isEmpty())
+          <div class="alert alert-info text-center">No payment history found.</div>
+        @else
           <div class="table-responsive">
-            <table class="table table-bordered table-hover">
-              <thead class="table-light">
+            <table class="table table-bordered table-striped align-middle">
+              <thead class="table-success">
                 <tr>
-                  <th>Service</th>
-                  <th>Booking Date</th>
-                  <th>Price</th>
-                  <th>Status</th>
+                  <th>Patient Name</th>
                   <th>Payment Status</th>
-                  <th>Proof</th>
+                  <th>Payment Method</th>
+                  <th>Base Reference</th>
                 </tr>
               </thead>
               <tbody>
-                <?php  while ($row = $result->fetch_assoc()): ?>
-                <tr>
-                  <td><?= htmlspecialchars($row['service_name']) ?></td>
-                  <td><?= htmlspecialchars($row['booking_date']) ?></td>
-                  <td>₱<?= number_format($row['price'], 2) ?></td>
-                  <td>
-                    <span class="badge bg-<?= 
-                      $row['status'] === 'Approved' ? 'success' :
-      ($row['status'] === 'Pending' ? 'info' : 'danger') ?>">
-                      <?= htmlspecialchars($row['status']) ?>
-                    </span>
-                  </td>
-                  <td>
-                    <span class="badge bg-<?= $row['payment_status'] === 'Paid' ? 'success' : 'secondary' ?>">
-                      <?= htmlspecialchars($row['payment_status']) ?>
-                    </span>
-                  </td>
-                  <td>
-                    <?php    if (empty($row['payment_proof'])): ?>
-                    <form method="POST" enctype="multipart/form-data" class="upload-form d-flex flex-column gap-2">
-                      <input type="hidden" name="booking_id" value="<?= $row['id'] ?>">
-                      <input type="file" name="proof" accept="image/*" class="form-control form-control-sm" required>
-                      <button type="submit" name="upload_proof" class="btn btn-sm btn-info">Upload</button>
-                    </form>
-                    <?php    else: ?>
-                    <a class="btn btn-sm btn-outline-dark" href="<?= $row['payment_proof'] ?>" target="_blank">View
-                      Proof</a>
-                    <?php    endif; ?>
-                  </td>
-                </tr>
-                <?php  endwhile; ?>
-              </tbody>
+                @foreach ($bookings as $row)
+              <tr>
+                <td>{{ $row->patient_name ?? '—' }}</td>
+                <td>
+                <span class="badge bg-{{ $row->payment_status === 'Paid' ? 'success' : 'secondary' }}">
+          {{ $row->payment_status }}
+                </span>
+              </td>
+              <td>{{ $row->payment_method ?? '—' }}</td>
+              <td>{{ $row->base_reference ?? '—' }}</td>
+              </tr>
+          @endforeach
+            </tbody>
             </table>
           </div>
-          <?php endif; ?>
-        </div>
+        @endif
       </div>
-    </main>
-  </div>
+    </div>
+  </main>
 
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // User dropdown
+    const userMenuBtn = document.getElementById('userMenuBtn');
+    const userDropdown = document.getElementById('userDropdown');
+    userMenuBtn.addEventListener('click', () => { userDropdown.classList.toggle('show'); });
+    window.addEventListener('click', (e) => { if (!userMenuBtn.contains(e.target) && !userDropdown.contains(e.target)) userDropdown.classList.remove('show'); });
+
+   // Logout confirmation modal
+document.getElementById('confirmLogoutBtn').addEventListener('click', function () {
+  window.location.href = "{{ url('/login') }}"; // redirect to login.blade.php
+});
+  </script>
 </body>
-
 </html>

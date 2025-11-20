@@ -14,10 +14,9 @@ return new class extends Migration {
             $table->id();
             $table->foreignId('user_id')->constrained('users')->onDelete('cascade');
             $table->foreignId('service_id')->constrained('services')->onDelete('cascade');
-            $table->timestamp('booking_date')->useCurrent();
+            $table->datetime('booking_date')->useCurrent();
             $table->string('status', 20)->default('Pending');
             $table->dateTime('booked_at')->useCurrent();
-            $table->time('appointment_time')->nullable();
             $table->enum('payment_status', ['Pending', 'Paid'])->default('Pending');
             $table->string('payment_proof', 255)->nullable();
             $table->timestamps();

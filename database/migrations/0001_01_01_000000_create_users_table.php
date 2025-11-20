@@ -15,7 +15,7 @@ return new class extends Migration {
             $table->string('name', 100);
             $table->string('email', 100)->unique();
             $table->string('password_hash', 255);
-            $table->enum('role', ['patient']);
+            $table->enum('role', ['patient', 'admin', 'staff'])->default('patient');
             $table->string('phone', 20)->nullable();
             $table->date('birthdate')->nullable();
             $table->string('gender', 20)->nullable();
