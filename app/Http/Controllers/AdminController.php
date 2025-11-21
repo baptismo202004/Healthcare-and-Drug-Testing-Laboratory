@@ -633,6 +633,15 @@ class AdminController extends Controller
             $toDate   = $to->toDateString();
         }
 
+        $exact = $request->query('date');
+        if (!empty($exact)) {
+            try {
+                $d = Carbon::parse($exact);
+                $fromDate = $d->toDateString();
+                $toDate   = $d->toDateString();
+            } catch (\Exception $e) {}
+        }
+
         $online = collect();
         $cash   = collect();
 
@@ -741,7 +750,14 @@ class AdminController extends Controller
         ];
 
         if ($request->boolean('download')) {
-            $filename = 'finance_report_' . $time . '_' . $status . '_' . date('Ymd_His') . '.csv';
+            $label = $time ?: '';
+            $dateParam = $request->query('date');
+            if (!empty($dateParam)) {
+                $safeDate = preg_replace('/[^0-9\-]/', '', $dateParam);
+                $label = 'date_' . $safeDate;
+            }
+            if ($label === '') { $label = 'all'; }
+            $filename = 'finance_report_' . $label . '_' . $status . '_' . date('Ymd_His') . '.csv';
             $lines = [];
             $lines[] = 'Type,Base Reference,Patient,Payment Method,Payment Status,Booking Date,Amount';
             foreach ($items as $r) {

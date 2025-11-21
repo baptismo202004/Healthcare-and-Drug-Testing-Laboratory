@@ -892,35 +892,23 @@
     <button class="btn btn-custom w-100 mb-2 d-flex justify-content-between align-items-center"
             type="button"
             data-bs-toggle="collapse"
-            data-bs-target="#patientServicesMenu"
+            data-bs-target="#usersMenu"
             aria-expanded="false"
-            aria-controls="patientServicesMenu">
-      <span><i class="fa-solid fa-user-gear"></i> <span>Register/ Manage Patients</span></span>
+            aria-controls="usersMenu">
+      <span><i class="fa-solid fa-users"></i> <span>Manage Users</span></span>
       <i class="fa-solid fa-chevron-down"></i>
     </button>
-    <div id="patientServicesMenu" class="collapse">
+    <div id="usersMenu" class="collapse">
       <a href="{{ route('admin.new_patient') }}" class="btn btn-custom w-100 mb-2 {{ Request::routeIs('admin.new_patient') ? 'active' : '' }}">
         <i class="fa-solid fa-user-plus"></i> Register New Patient
       </a>
-      <a href="{{ route('admin.old_patient') }}" class="btn btn-custom w-100 mb-3 {{ Request::routeIs('admin.old_patient') ? 'active' : '' }}">
+      <a href="{{ route('admin.old_patient') }}" class="btn btn-custom w-100 mb-2 {{ Request::routeIs('admin.old_patient') ? 'active' : '' }}">
         <i class="fa-solid fa-users"></i> Manage Old Patient
       </a>
-    </div>
-
-    <button class="btn btn-custom w-100 mb-2 d-flex justify-content-between align-items-center"
-            type="button"
-            data-bs-toggle="collapse"
-            data-bs-target="#staffServicesMenu"
-            aria-expanded="false"
-            aria-controls="staffServicesMenu">
-      <span><i class="fa-solid fa-id-badge"></i> <span>Staff Registration & Management</span></span>
-      <i class="fa-solid fa-chevron-down"></i>
-    </button>
-    <div id="staffServicesMenu" class="collapse">
       <a href="{{ route('admin.new_staff') }}" class="btn btn-custom w-100 mb-2 {{ Request::routeIs('admin.new_staff') ? 'active' : '' }}">
-        <i class="fa-solid fa-user-plus"></i> Register New Staff
+        <i class="fa-solid fa-id-badge"></i> Register New Staff
       </a>
-      <a href="{{ route('admin.staff_list') }}" class="btn btn-custom w-100 mb-2 {{ Request::routeIs('admin.staff_list') ? 'active' : '' }}">
+      <a href="{{ route('admin.staff_list') }}" class="btn btn-custom w-100 mb-3 {{ Request::routeIs('admin.staff_list') ? 'active' : '' }}">
         <i class="fa-solid fa-users"></i> Manage Staff
       </a>
     </div>
@@ -1153,15 +1141,20 @@
                           <select id="frFilterType" class="form-select">
                               <option value="status">Status</option>
                               <option value="time">Time</option>
+                              <option value="date">Date</option>
                           </select>
                       </div>
                       <div class="col-md-4">
-                          <label class="form-label">Value</label>
+                          <label class="form-label" id="frValueLabel">Value</label>
                           <select id="frFilterValue" class="form-select"></select>
+                          <div id="frDateWrapper" class="d-none mt-2">
+                              <label class="form-label">Date</label>
+                              <input type="date" id="frDate" class="form-control" value="{{ now()->format('Y-m-d') }}">
+                          </div>
                       </div>
                       <div class="col-md-4 d-flex gap-2">
                           <button id="frLoadBtn" type="button" class="btn btn-primary">Show Report</button>
-                          <button id="frDownloadBtn" type="button" class="btn btn-secondary">Download CSV</button>
+                          <button id="frDownloadBtn" type="button" class="btn btn-secondary">Print</button>
                       </div>
                   </div>
                   <div id="frSummary" class="mb-3">
@@ -1495,79 +1488,154 @@
       load(timeSel ? timeSel.value : 'today');
     })();
 
-    (function(){
-      const modalEl = document.getElementById('financeReportModal');
-      if (!modalEl) return;
-      const typeSel = document.getElementById('frFilterType');
-      const valueSel = document.getElementById('frFilterValue');
-      const loadBtn = document.getElementById('frLoadBtn');
-      const downloadBtn = document.getElementById('frDownloadBtn');
-      const tbody = document.getElementById('frTableBody');
-      const sum = document.getElementById('frSummary');
-      const onlineEl = sum.querySelector('[data-online]');
-      const cashEl = sum.querySelector('[data-cash]');
-      const grandEl = sum.querySelector('[data-grand]');
-      const endpoint = "{{ route('admin.finance.report') }}";
+      (function(){
+        const modalEl = document.getElementById('financeReportModal');
+        if (!modalEl) return;
+        const typeSel = document.getElementById('frFilterType');
+        const valueSel = document.getElementById('frFilterValue');
+        const dateWrap = document.getElementById('frDateWrapper');
+        const dateInput = document.getElementById('frDate');
+        const loadBtn = document.getElementById('frLoadBtn');
+        const downloadBtn = document.getElementById('frDownloadBtn');
+        const tbody = document.getElementById('frTableBody');
+        const sum = document.getElementById('frSummary');
+        const onlineEl = sum.querySelector('[data-online]');
+        const cashEl = sum.querySelector('[data-cash]');
+        const grandEl = sum.querySelector('[data-grand]');
+        const valueLabel = document.getElementById('frValueLabel');
+        const endpoint = "{{ route('admin.finance.report') }}";
 
-      function setOptions() {
-        const t = typeSel.value;
-        const opts = t === 'status'
-          ? [
-              {v:'all', t:'All'},
-              {v:'online', t:'Online transaction'},
-              {v:'cash', t:'Cash'}
-            ]
-          : [
-              {v:'today', t:'Today'},
-              {v:'weekly', t:'Weekly'},
-              {v:'monthly', t:'Monthly'},
-              {v:'yearly', t:'Yearly'}
-            ];
-        valueSel.innerHTML = '';
-        opts.forEach(o => { const opt = document.createElement('option'); opt.value=o.v; opt.textContent=o.t; valueSel.appendChild(opt); });
-        if (t === 'status') { valueSel.value = 'online'; }
-      }
+        function setOptions() {
+          const t = typeSel.value;
+          if (t === 'date') {
+            if (dateWrap) dateWrap.classList.remove('d-none');
+            if (valueSel) valueSel.classList.add('d-none');
+            if (valueLabel) valueLabel.classList.add('d-none');
+            return;
+          }
+          const opts = t === 'status'
+            ? [
+                {v:'all', t:'All'},
+                {v:'online', t:'Online transaction'},
+                {v:'cash', t:'Cash'}
+              ]
+            : [
+                {v:'today', t:'Today'},
+                {v:'weekly', t:'Weekly'},
+                {v:'monthly', t:'Monthly'},
+                {v:'yearly', t:'Yearly'}
+              ];
+          if (dateWrap) dateWrap.classList.add('d-none');
+          if (valueSel) valueSel.classList.remove('d-none');
+          if (valueLabel) valueLabel.classList.remove('d-none');
+          valueSel.innerHTML = '';
+          opts.forEach(o => { const opt = document.createElement('option'); opt.value=o.v; opt.textContent=o.t; valueSel.appendChild(opt); });
+          if (t === 'status') { valueSel.value = 'online'; }
+        }
 
-      async function load(download){
-        const t = typeSel.value;
-        const v = valueSel.value;
-        const qs = new URLSearchParams();
-        if (t === 'status') { qs.set('status', v || 'all'); }
-        else { qs.set('time', v || 'today'); qs.set('status', 'all'); }
-        if (download) { qs.set('download','1'); window.open(endpoint + '?' + qs.toString(), '_blank'); return; }
-        const res = await fetch(endpoint + '?' + qs.toString(), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' });
-        if (!res.ok) {
-          tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">Failed to load report (${res.status})</td></tr>`;
-          return;
+        async function load(download){
+          const t = typeSel.value;
+          const v = valueSel.value;
+          const qs = new URLSearchParams();
+          if (t === 'status') {
+            qs.set('status', v || 'all');
+          } else if (t === 'time') {
+            qs.set('time', v || 'today');
+            qs.set('status', 'all');
+          } else if (t === 'date') {
+            const d = (dateInput && dateInput.value) ? dateInput.value : new Date().toISOString().slice(0,10);
+            qs.set('date', d);
+            qs.set('status', 'all');
+          }
+          if (download) { qs.set('download','1'); window.open(endpoint + '?' + qs.toString(), '_blank'); return; }
+          const res = await fetch(endpoint + '?' + qs.toString(), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' });
+          if (!res.ok) {
+            tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">Failed to load report (${res.status})</td></tr>`;
+            return;
+          }
+          let data;
+          try {
+            data = await res.json();
+          } catch (e) {
+            const txt = await res.text();
+            tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">Unexpected response. Please refresh. Debug: ${String(txt).slice(0,200)}...</td></tr>`;
+            return;
+          }
+          onlineEl.textContent = Number(data.summary.online_total || 0).toFixed(2);
+          cashEl.textContent = Number(data.summary.cash_total || 0).toFixed(2);
+          grandEl.textContent = Number(data.summary.grand_total || 0).toFixed(2);
+          tbody.innerHTML = '';
+          if (!data.items || !data.items.length) {
+            tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">No records found for the selected filter.</td></tr>`;
+            return;
+          }
+          (data.items || []).forEach(r => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${r.type||''}</td><td>${r.base_reference||''}</td><td>${r.patient_name||''}</td><td>${r.payment_method||''}</td><td>${(r.payment_status||'').toString()}</td><td>${r.booking_date||''}</td><td class="text-end">₱${Number(r.amount||0).toFixed(2)}</td>`;
+            tbody.appendChild(tr);
+          });
         }
-        let data;
-        try {
-          data = await res.json();
-        } catch (e) {
-          const txt = await res.text();
-          tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">Unexpected response. Please refresh. Debug: ${String(txt).slice(0,200)}...</td></tr>`;
-          return;
-        }
-        onlineEl.textContent = Number(data.summary.online_total || 0).toFixed(2);
-        cashEl.textContent = Number(data.summary.cash_total || 0).toFixed(2);
-        grandEl.textContent = Number(data.summary.grand_total || 0).toFixed(2);
-        tbody.innerHTML = '';
-        if (!data.items || !data.items.length) {
-          tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">No records found for the selected filter.</td></tr>`;
-          return;
-        }
-        (data.items || []).forEach(r => {
-          const tr = document.createElement('tr');
-          tr.innerHTML = `<td>${r.type||''}</td><td>${r.base_reference||''}</td><td>${r.patient_name||''}</td><td>${r.payment_method||''}</td><td>${(r.payment_status||'').toString()}</td><td>${r.booking_date||''}</td><td class="text-end">₱${Number(r.amount||0).toFixed(2)}</td>`;
-          tbody.appendChild(tr);
-        });
-      }
 
-      typeSel.addEventListener('change', setOptions);
-      loadBtn.addEventListener('click', () => load(false));
-      downloadBtn.addEventListener('click', () => load(true));
-      modalEl.addEventListener('shown.bs.modal', () => { typeSel.value='status'; setOptions(); load(false); });
-    })();
+        function printReport() {
+          const w = window.open('', 'print');
+          if (!w) return;
+          const summaryHtml = sum ? sum.innerHTML : '';
+          const rowsHtml = tbody ? tbody.innerHTML : '';
+          const filterType = typeSel ? typeSel.value : '';
+          let filterValue = '';
+          if (filterType === 'date') { filterValue = dateInput && dateInput.value ? dateInput.value : ''; }
+          else { filterValue = valueSel && valueSel.options && valueSel.selectedIndex >= 0 ? valueSel.options[valueSel.selectedIndex].text : ''; }
+          const title = 'Finance Report';
+          const styles = `
+            <style>
+              body { font-family: Arial, sans-serif; padding: 16px; color: #111; }
+              h1 { font-size: 20px; margin: 0 0 8px 0; }
+              .meta { margin-bottom: 12px; font-size: 12px; }
+              table { width: 100%; border-collapse: collapse; }
+              th, td { border: 1px solid #ddd; padding: 8px; font-size: 12px; }
+              th { background: #f3f4f6; text-align: left; }
+              .text-end { text-align: right; }
+              .badges span { display: inline-block; margin-right: 8px; padding: 4px 8px; border-radius: 8px; background: #e5f9f0; }
+            </style>
+          `;
+          const content = `
+            <html>
+              <head>
+                <meta charset="utf-8">${styles}
+                <title>${title}</title>
+              </head>
+              <body>
+                <h1>${title}</h1>
+                <div class="meta">Filter: ${filterType || ''} ${filterValue ? '(' + filterValue + ')' : ''} • Generated: ${new Date().toLocaleString()}</div>
+                <div class="badges">${summaryHtml}</div>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Type</th>
+                      <th>Base Ref</th>
+                      <th>Patient</th>
+                      <th>Payment Method</th>
+                      <th>Status</th>
+                      <th>Date</th>
+                      <th class="text-end">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>${rowsHtml}</tbody>
+                </table>
+                <script>window.addEventListener('load', function(){ setTimeout(function(){ window.print(); }, 150); });<\/script>
+              </body>
+            </html>
+          `;
+          w.document.open();
+          w.document.write(content);
+          w.document.close();
+        }
+
+        typeSel.addEventListener('change', setOptions);
+        loadBtn.addEventListener('click', () => load(false));
+        downloadBtn.addEventListener('click', async () => { await load(false); printReport(); });
+        modalEl.addEventListener('shown.bs.modal', () => { typeSel.value='date'; setOptions(); load(false); });
+      })();
   </script>
   
   @if (session('success') && session('success') !== 'Additional hardcopy request submitted and payment recorded!')

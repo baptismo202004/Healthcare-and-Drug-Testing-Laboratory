@@ -295,40 +295,27 @@
     <a href="{{ route('admin.dashboard') }}" class="btn btn-custom w-100 mb-2 {{ Request::routeIs('admin.dashboard') ? 'active' : '' }}">
       <i class="fa-solid fa-gauge"></i> Dashboard
     </a>
-
-    @php $patientMenuOpen = Request::routeIs('admin.new_patient') || Request::routeIs('admin.old_patient'); @endphp
+    @php $usersMenuOpen = Request::routeIs('admin.new_patient') || Request::routeIs('admin.old_patient') || Request::routeIs('admin.new_staff') || Request::routeIs('admin.staff_list'); @endphp
     <button class="btn btn-custom w-100 mb-2 d-flex justify-content-between align-items-center"
             type="button"
             data-bs-toggle="collapse"
-            data-bs-target="#patientServicesMenu"
-            aria-expanded="{{ $patientMenuOpen ? 'true' : 'false' }}"
-            aria-controls="patientServicesMenu">
-      <span><i class="fa-solid fa-user-gear"></i> <span>Register/ Manage Patients</span></span>
+            data-bs-target="#usersMenu"
+            aria-expanded="{{ $usersMenuOpen ? 'true' : 'false' }}"
+            aria-controls="usersMenu">
+      <span><i class="fa-solid fa-users"></i> <span>Manage Users</span></span>
       <i class="fa-solid fa-chevron-down"></i>
     </button>
-    <div id="patientServicesMenu" class="collapse {{ $patientMenuOpen ? 'show' : '' }}">
+    <div id="usersMenu" class="collapse {{ $usersMenuOpen ? 'show' : '' }}">
       <a href="{{ route('admin.new_patient') }}" class="btn btn-custom w-100 mb-2 {{ Request::routeIs('admin.new_patient') ? 'active' : '' }}">
         <i class="fa-solid fa-user-plus"></i> Register New Patient
       </a>
-      <a href="{{ route('admin.old_patient') }}" class="btn btn-custom w-100 mb-3 {{ Request::routeIs('admin.old_patient') ? 'active' : '' }}">
+      <a href="{{ route('admin.old_patient') }}" class="btn btn-custom w-100 mb-2 {{ Request::routeIs('admin.old_patient') ? 'active' : '' }}">
         <i class="fa-solid fa-users"></i> Manage Old Patient
       </a>
-    </div>
-
-    <button class="btn btn-custom w-100 mb-2 d-flex justify-content-between align-items-center"
-            type="button"
-            data-bs-toggle="collapse"
-            data-bs-target="#staffServicesMenu"
-            aria-expanded="false"
-            aria-controls="staffServicesMenu">
-      <span><i class="fa-solid fa-id-badge"></i> <span>Staff Registration & Management</span></span>
-      <i class="fa-solid fa-chevron-down"></i>
-    </button>
-    <div id="staffServicesMenu" class="collapse">
       <a href="{{ route('admin.new_staff') }}" class="btn btn-custom w-100 mb-2 {{ Request::routeIs('admin.new_staff') ? 'active' : '' }}">
-        <i class="fa-solid fa-user-plus"></i> Register New Staff
+        <i class="fa-solid fa-id-badge"></i> Register New Staff
       </a>
-      <a href="{{ route('admin.staff_list') }}" class="btn btn-custom w-100 mb-2 {{ Request::routeIs('admin.staff_list') ? 'active' : '' }}">
+      <a href="{{ route('admin.staff_list') }}" class="btn btn-custom w-100 mb-3 {{ Request::routeIs('admin.staff_list') ? 'active' : '' }}">
         <i class="fa-solid fa-users"></i> Manage Staff
       </a>
     </div>
